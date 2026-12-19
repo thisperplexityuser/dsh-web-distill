@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Web distill",
+    "description": "Fallback page reader over a local Moli CDP browser. Returns readable Markdown with media stripped and leaves web search and web fetch unchanged."
+  }
+}

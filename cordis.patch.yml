@@ -1,0 +1,4 @@
+- insert:
+    - id: web-distill
+      name: dsh-web-distill
+      config: {}

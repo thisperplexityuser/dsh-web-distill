@@ -101,7 +101,7 @@ Tests cover Markdown conversion and media stripping, settings persistence and va
 
 ## Notes
 
-- `playwright-core` connects to an existing Moli browser; it does not download Chromium.
+- `playwright-core` connects to an existing Moli browser; it does not download Chromium. It is loaded lazily only inside `readPage`, so the CDP test does not depend on Playwright module loading.
 - The plugin never changes `web_search` or `web_fetch` providers.
 - Moli's default resource policy skips images, video, audio, fonts and media. The test fixture confirms no image or video request reaches the page server.
 - Direct `moli import` from Vivaldi is a beta Moli feature; verify cookie import against the sites you need before relying on it.

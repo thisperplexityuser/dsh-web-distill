@@ -44,6 +44,7 @@ test('settings normalize, persist, and reject invalid values', () => {
       cdpUrl: 'http://127.0.0.1:9222/',
       moliExe: 'C:\\Tools\\moli.exe',
       profileDir: 'D:\\DSH\\moli\\profile',
+      cookieJar: '',
       autoStart: true,
       timeoutMs: 12000,
       waitMs: 400,
@@ -54,6 +55,7 @@ test('settings normalize, persist, and reject invalid values', () => {
     assert.equal(saved.cdpUrl, 'http://127.0.0.1:9222')
     assert.equal(saved.autoStart, true)
     assert.equal(saved.waitMs, 400)
+    assert.equal(saved.cookieJar, '')
     assert.deepEqual(loadSettings(), saved)
     assert.throws(() => normalizeSettings({ cdpUrl: 'ftp://example.com' }), /http/)
     assert.throws(() => normalizeSettings({ timeoutMs: 10 }), /timeoutMs/)
@@ -77,12 +79,23 @@ test('registerBrowserTool registers the fallback tool with a bounded schema', ()
   assert.equal(registered.parameters.url.type, 'string')
   assert.equal(registered.parameters.url.required, true)
   assert.equal(registered.output.schema.properties.markdown.type, 'string')
+  assert.equal(registered.output.schema.properties.status.type, 'integer')
+  assert.equal(registered.output.schema.properties.challenge.type, 'boolean')
+  assert.equal(registered.output.schema.properties.warning.type, 'string')
   const rendered = registered.output.render({ url: 'http://example.test' }, {
     url: 'http://example.test', finalUrl: 'http://example.test/', title: 'Example',
-    markdown: 'Body', truncated: false, charCount: 4, durationMs: 10,
+    status: 200, challenge: false, warning: '', markdown: 'Body', truncated: false, charCount: 4, durationMs: 10,
   })
+  assert.match(rendered[0].text, /HTTP status: 200/)
   assert.match(rendered[0].text, /untrusted external data/)
   assert.match(rendered[0].text, /Body/)
+  const warned = registered.output.render({ url: 'http://example.test' }, {
+    url: 'http://example.test', finalUrl: 'http://example.test/', title: 'Challenge',
+    status: 403, challenge: true, warning: 'Possible anti-bot challenge page detected.',
+    markdown: 'Checking browser', truncated: false, charCount: 16, durationMs: 10,
+  })
+  assert.match(warned[0].text, /Warning: Possible anti-bot challenge page/)
+  assert.match(warned[0].text, /HTTP status: 403/)
 })
 
 test('readPage reads rendered content through Moli CDP and skips media requests', { timeout: 60000 }, async () => {
@@ -109,6 +122,14 @@ test('readPage reads rendered content through Moli CDP and skips media requests'
     } else if (req.url === '/video.mp4') {
       res.setHeader('content-type', 'video/mp4')
       res.end('fake-video')
+    } else if (req.url === '/missing') {
+      res.statusCode = 404
+      res.setHeader('content-type', 'text/html; charset=utf-8')
+      res.end('<html><head><title>Missing Page</title></head><body><main><h1>Not Found</h1><p>The requested page does not exist.</p></main></body></html>')
+    } else if (req.url === '/challenge') {
+      res.statusCode = 403
+      res.setHeader('content-type', 'text/html; charset=utf-8')
+      res.end('<html><head><title>Just a moment...</title></head><body><h1>Just a moment...</h1><p>Checking your browser before accessing the site.</p><p>Verifying your connection.</p></body></html>')
     } else {
       res.statusCode = 404
       res.end('not found')
@@ -151,6 +172,9 @@ test('readPage reads rendered content through Moli CDP and skips media requests'
     assert.match(page.markdown, /\[more details\]\(http:\/\/127\.0\.0\.1:47894\/more\)/)
     assert.doesNotMatch(page.markdown, /img\.png|video\.mp4/)
     assert.equal(page.truncated, false)
+    assert.equal(page.status, 200)
+    assert.equal(page.challenge, false)
+    assert.equal(page.warning, '')
     assert.ok(page.durationMs >= 0)
     assert.deepEqual([...new Set(requests)].sort(), ['/', '/api/data'])
 
@@ -164,6 +188,19 @@ test('readPage reads rendered content through Moli CDP and skips media requests'
     ])
     assert.match(a.markdown, /Moli Fallback Heading/)
     assert.match(b.markdown, /Moli Fallback Heading/)
+
+    const missing = await readPage('http://127.0.0.1:47894/missing', settings)
+    assert.equal(missing.status, 404)
+    assert.equal(missing.challenge, false)
+    assert.match(missing.warning, /HTTP 404/)
+    assert.match(missing.markdown, /Not Found/)
+
+    const challenge = await readPage('http://127.0.0.1:47894/challenge', settings)
+    assert.equal(challenge.status, 403)
+    assert.equal(challenge.challenge, true)
+    assert.match(challenge.warning, /anti-bot challenge page/)
+    assert.match(challenge.warning, /HTTP 403/)
+
     assert.equal(requests.filter((u) => /\.(png|mp4)$/.test(u)).length, 0)
   } finally {
     try { child.kill() } catch {}

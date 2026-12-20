@@ -12,6 +12,7 @@ Fallback page reader for DeepSeek Harness (DSH). It uses a local Moli headless b
 - Removes scripts, styles, images, video, audio and other media before conversion.
 - Extracts the main article with Mozilla Readability (optional), then converts to Markdown with Turndown and GFM support.
 - Caps output length and marks truncated results.
+- Reports HTTP status and warns when the page looks like a bot/Cloudflare challenge or an HTTP error document. `browser_read` is not a Cloudflare bypass.
 
 ## Requirements
 
@@ -41,6 +42,7 @@ Fields:
 - **CDP endpoint** — default `http://127.0.0.1:9222`.
 - **Moli executable** — full path to `moli.exe`, used when auto-start is enabled.
 - **Moli profile folder** — cookies and session state; default in this setup is `D:\DSH\moli\profile`.
+- **Cookie jar file** — optional Netscape cookie file passed as `moli serve --cookie` when auto-start launches Moli. Use selected-site cookies only; restart Moli for a cookie change to take effect on an already running process.
 - **Auto-start Moli when CDP is closed** — starts `moli serve` with the endpoint and profile above. The process is detached and stays running.
 - **Extract main content only** — Readability first; falls back to the page body when it finds too little text.
 - **Remove media placeholders** — drops image/video links as well as the elements.
@@ -61,15 +63,19 @@ Moli keeps cookies in its profile folder. Two supported approaches:
    moli import --profile-dir D:\DSH\moli\profile --chrome-profile-dir "C:\Users\thisuser\AppData\Local\Vivaldi\User Data\Default" --includes cookies
    ```
 
-   Close the source browser first if its cookie database is locked. This imports all cookies from that profile.
+   Close the source browser first if its cookie database is locked. This imports all cookies from that profile; prefer the selected-site cookie jar below when you only need a few sites.
 
 2. **Cookie jar** (Netscape format) for selected sites:
+
+   Export only the cookies you need, save them as `D:\DSH\moli\cookies.txt`, and either set the **Cookie jar file** field in the settings page (applies when auto-start launches a fresh Moli process) or run:
 
    ```text
    moli serve --cookie D:\DSH\moli\cookies.txt --cookie-jar D:\DSH\moli\cookies.txt --profile-dir D:\DSH\moli\profile
    ```
 
    Or import the jar permanently with `moli import --profile-dir D:\DSH\moli\profile --cookie-jar D:\DSH\moli\cookies.txt --includes cookies`.
+
+   Cloudflare clearance cookies may be tied to the source browser's IP, user agent and fingerprint, so a copied cookie can still be challenged by Moli. Cookies mainly help real login walls and pages that trust an existing session.
 
 Cookies are credentials; never paste them into chat.
 
@@ -81,7 +87,7 @@ The model calls `browser_read` with one argument:
 { "url": "https://example.com/article" }
 ```
 
-The canonical result is JSON with `url`, `finalUrl`, `title`, `markdown`, `truncated`, `charCount`, and `durationMs`. The rendered model text includes a warning that page content is untrusted external data.
+The canonical result is JSON with `url`, `finalUrl`, `title`, `status`, `challenge`, `warning`, `markdown`, `truncated`, `charCount`, and `durationMs`. The rendered model text shows the HTTP status, any challenge/error warning, and a notice that page content is untrusted external data.
 
 ## Development
 

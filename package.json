@@ -1,6 +1,6 @@
 {
   "name": "dsh-web-distill",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Web distill: fallback browser reader for DeepSeek Harness using a local Moli CDP browser, with readable Markdown output and a plugin settings page.",
   "keywords": [
     "deepseek-harness",
@@ -40,7 +40,7 @@
   },
   "dependencies": {
     "@mozilla/readability": "^0.6.0",
-    "jsdom": "^31.3.0",
+    "linkedom": "^0.18.15",
     "playwright-core": "^1.66.1",
     "turndown": "^7.2.5",
     "turndown-plugin-gfm": "^1.0.2"

@@ -7,7 +7,7 @@ Fallback page reader for DeepSeek Harness (DSH). It uses a local Moli headless b
 ## What it does
 
 - Connects to Moli's CDP endpoint with `playwright-core` (no bundled browser download).
-- Optionally starts Moli when the endpoint is closed: `moli serve --host <host> --port <port> --profile-dir <profile>`.
+- Optional automatic Moli start when the endpoint is closed: `moli serve --host <host> --port <port> --profile-dir <profile>`.
 - Opens a page in a fresh tab, lets JavaScript run for the configured settle time, and reads the rendered HTML.
 - Removes scripts, styles, images, video, audio and other media before conversion.
 - Extracts the main article with Mozilla Readability (optional), then converts to Markdown with Turndown and GFM support.
